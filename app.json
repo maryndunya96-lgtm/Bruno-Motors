@@ -1,0 +1,62 @@
+{
+  "expo": {
+    "name": "Bruno Motor",
+    "slug": "bruno-motor",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/images/icon.png",
+    "scheme": "brunomotor",
+    "userInterfaceStyle": "light",
+    "backgroundColor": "#FFFFFF",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "mw.co.brunomotor.app",
+      "infoPlist": {
+        "NSCameraUsageDescription": "Bruno Motor uses the camera to photograph vehicles and repair issues.",
+        "NSPhotoLibraryUsageDescription": "Bruno Motor needs access to your photos to upload vehicle and repair images."
+      }
+    },
+    "android": {
+      "package": "mw.co.brunomotor.app",
+      "adaptiveIcon": {
+        "backgroundColor": "#101820",
+        "foregroundImage": "./assets/images/android-icon-foreground.png",
+        "backgroundImage": "./assets/images/android-icon-background.png",
+        "monochromeImage": "./assets/images/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "output": "single",
+      "favicon": "./assets/images/favicon.png",
+      "bundler": "metro"
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Bruno Motor needs access to your photos to upload vehicle and repair images.",
+          "cameraPermission": "Bruno Motor uses the camera to photograph vehicles and repair issues."
+        }
+      ],
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#101820",
+          "image": "./assets/images/splash-icon.png",
+          "imageWidth": 76
+        }
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": true,
+      "reactCompiler": false
+    },
+    "extra": {
+      "router": {
+        "origin": false
+      }
+    }
+  }
+}
