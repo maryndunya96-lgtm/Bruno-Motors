@@ -1,7 +1,9 @@
 import { createServer } from 'node:http';
-import { readFile, stat } from 'node:fs/promises';
+import { createReadStream } from 'node:fs';
+import { stat } from 'node:fs/promises';
 import { extname, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createGzip, constants as zlibConstants } from 'node:zlib';
 
 const root = resolve(fileURLToPath(new URL('./dist/', import.meta.url)));
 const mimeTypes = {
@@ -23,6 +25,15 @@ const mimeTypes = {
   '.woff': 'font/woff',
   '.woff2': 'font/woff2',
 };
+
+function acceptsGzip(header = '') {
+  return header.split(',').some((encoding) => {
+    const [name, ...parameters] = encoding.trim().split(';');
+    if (name.toLowerCase() !== 'gzip') return false;
+    const quality = parameters.find((parameter) => parameter.trim().startsWith('q='));
+    return !quality || Number(quality.trim().slice(2)) > 0;
+  });
+}
 
 const server = createServer(async (request, response) => {
   response.setHeader('X-Content-Type-Options', 'nosniff');
@@ -48,9 +59,13 @@ const server = createServer(async (request, response) => {
       return;
     }
 
+    let fileInfo;
     try {
-      if ((await stat(filePath)).isDirectory()) filePath = resolve(filePath, 'index.html');
-      await stat(filePath);
+      fileInfo = await stat(filePath);
+      if (fileInfo.isDirectory()) {
+        filePath = resolve(filePath, 'index.html');
+        fileInfo = await stat(filePath);
+      }
     } catch {
       // Expo Router uses client-side routes. Missing asset paths should stay 404s.
       if (extname(pathname)) {
@@ -58,20 +73,42 @@ const server = createServer(async (request, response) => {
         return;
       }
       filePath = resolve(root, 'index.html');
+      fileInfo = await stat(filePath);
     }
 
-    const body = await readFile(filePath);
+    const contentType = mimeTypes[extname(filePath).toLowerCase()] ?? 'application/octet-stream';
+    const canCompress = /^(text\/|application\/(?:javascript|json))/.test(contentType);
+    const compress = canCompress && fileInfo.size >= 1024 && acceptsGzip(request.headers['accept-encoding']);
     const headers = {
-      'Content-Type': mimeTypes[extname(filePath).toLowerCase()] ?? 'application/octet-stream',
+      'Content-Type': contentType,
       'Cache-Control': extname(filePath) === '.html'
         ? 'no-cache'
         : filePath.includes(`${sep}_expo${sep}static${sep}`)
           ? 'public, max-age=31536000, immutable'
           : 'public, max-age=3600',
     };
+    if (compress) {
+      headers['Content-Encoding'] = 'gzip';
+      headers.Vary = 'Accept-Encoding';
+    } else {
+      headers['Content-Length'] = fileInfo.size;
+    }
+
     response.writeHead(200, headers);
-    if (request.method === 'HEAD') response.end();
-    else response.end(body);
+    if (request.method === 'HEAD') {
+      response.end();
+      return;
+    }
+
+    const file = createReadStream(filePath);
+    file.on('error', () => response.destroy());
+    if (compress) {
+      const gzip = createGzip({ level: zlibConstants.Z_BEST_SPEED });
+      gzip.on('error', () => response.destroy());
+      file.pipe(gzip).pipe(response);
+    } else {
+      file.pipe(response);
+    }
   } catch {
     response.writeHead(400).end('Bad request');
   }
